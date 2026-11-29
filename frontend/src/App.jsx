@@ -1,35 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Arena from './pages/Arena.jsx'
+import AuthPage from './pages/AuthPage.jsx'
 import CreateGladiator from './pages/CreateGladiator.jsx'
 import Home from './pages/Home.jsx'
 import Hub from './pages/Hub.jsx'
 import Leaderboard from './pages/Leaderboard.jsx'
 import Profile from './pages/Profile.jsx'
 import Shop from './pages/Shop.jsx'
-import { getGladiators, createGladiator, updateGladiator, deleteGladiator } from './services/gladiatorApi.js'
-
-const initialProfile = {
-  name: 'Player One',
-  careerStats: [
-    ['Total Career Kills', '74'],
-    ['Gladiators Created', '6'],
-    ['Gladiators Lost', '5'],
-    ['Total Battles', '91'],
-    ['Total Victories', '63'],
-    ['Highest Leaderboard Rank', '#3'],
-    ['Best Gladiator', 'Marcus'],
-    ['Best Gladiator Kills', '29'],
-    ['Total Gold Earned', '8,450'],
-  ],
-  history: [
-    { id: 1, name: 'Marcus', kills: 29, battles: 37, rank: '#3', status: 'Dead' },
-    { id: 2, name: 'Darius', kills: 18, battles: 21, rank: '#8', status: 'Dead' },
-    { id: 3, name: 'Cassian', kills: 11, battles: 14, rank: '#15', status: 'Dead' },
-    { id: 4, name: 'Lucius', kills: 9, battles: 12, rank: '#20', status: 'Dead' },
-    { id: 5, name: 'Aelius', kills: 7, battles: 7, rank: '#25', status: 'Alive' },
-  ],
-}
+import {
+  createGladiator, deleteGladiator, expireSession, getAccessToken, getGladiators, getMe,
+  getPlayer, login, register, selectActiveGladiator, sessionExpiredEvent, setAccessToken, updateGladiator,
+} from './services/gladiatorApi.js'
 
 const styleStats = {
   Balanced: { attack: 15, defense: 10, accuracy: 75, evasion: 10 },
@@ -37,29 +19,34 @@ const styleStats = {
   Agile: { attack: 13, defense: 8, accuracy: 85, evasion: 16 },
 }
 
-function App() {
+function Game({ user, onLogout }) {
   const [gladiators, setGladiators] = useState([])
-  const [activeId, setActiveId] = useState(11)
-  const [loading, setLoading] = useState(true)
+  const [player, setPlayer] = useState(null)
   const [error, setError] = useState('')
-  const [playerGold, setPlayerGold] = useState(850)
-  const [profile] = useState(initialProfile)
 
   useEffect(() => {
-    getGladiators().then(setGladiators).catch(() => setError('Failed to load gladiators.'))
-      .finally(() => setLoading(false))
+    let cancelled = false
+    Promise.all([getGladiators(), getPlayer()]).then(([records, profile]) => {
+      if (cancelled) return
+      setGladiators(records)
+      setPlayer(profile)
+    }).catch(() => {
+      if (!cancelled) setError('Could not load player data. Reload the page to try again.')
+    })
+    return () => { cancelled = true }
   }, [])
 
-  const activeRecord = gladiators.find((gladiator) => gladiator.id === activeId)
+  const activeRecord = gladiators.find(({ id, isPlayer, status }) => id === player?.activeGladiatorId && isPlayer && status === 'Alive')
   const activeGladiator = activeRecord ? {
     ...activeRecord, hp: 100, maxHp: 100, ...styleStats[activeRecord.style], critical: 5, block: 5,
     equipment: { weapon: 'Iron Sword', armor: 'Leather Armor', helmet: 'None', shield: 'Round Shield' },
   } : null
+  const opponent = gladiators.find(({ isPlayer, status }) => !isPlayer && status === 'Alive')
 
   async function addGladiator(data) {
     const created = await createGladiator(data)
     setGladiators((current) => [...current, created])
-    setActiveId(created.id)
+    setPlayer((current) => ({ ...current, activeGladiatorId: created.id }))
   }
 
   async function editGladiator(id, data) {
@@ -70,38 +57,106 @@ function App() {
   async function removeGladiator(id) {
     await deleteGladiator(id)
     setGladiators((current) => current.filter((item) => item.id !== id))
-    if (id === activeId) setActiveId(null)
+    setPlayer((current) => current.activeGladiatorId === id ? { ...current, activeGladiatorId: null } : current)
   }
 
-  function purchaseItem(price) {
-    setPlayerGold((currentGold) => Math.max(0, currentGold - price))
+  async function activateGladiator(id) {
+    setPlayer(await selectActiveGladiator(id))
+  }
+
+  return (
+    <>
+      <div className="flex items-center justify-end gap-4 border-b border-amber-900 px-4 py-2 text-sm">
+        <span className="break-all text-stone-300">Signed in as {user.username}</span>
+        <button type="button" className="rounded border border-amber-700 px-3 py-2 hover:bg-red-950" onClick={onLogout}>Log out</button>
+      </div>
+      {error ? <p className="flex-1 p-6 text-red-400" role="alert">{error}</p> : !player ? <p className="flex-1 p-6" role="status">Loading player data…</p> : (
+        <Routes>
+          <Route path="/" element={<Home activeGladiator={activeGladiator} />} />
+          <Route path="/create-gladiator" element={<CreateGladiator onAdd={addGladiator} />} />
+          <Route path="/hub" element={<Hub activeGladiator={activeGladiator} gladiators={gladiators} playerGold={player.gold} />} />
+          <Route path="/arena" element={activeGladiator ? (
+            opponent ? <Arena key={activeRecord.id} activeGladiator={activeGladiator} opponent={opponent} /> : <p className="flex-1 p-6">No living opponent is available.</p>
+          ) : <Navigate to="/create-gladiator" replace />} />
+          <Route path="/leaderboard" element={<Leaderboard gladiators={gladiators} activeId={player.activeGladiatorId} onActivate={activateGladiator} onEdit={editGladiator} onDelete={removeGladiator} />} />
+          <Route path="/shop" element={<Shop playerGold={player.gold} />} />
+          <Route path="/profile" element={<Profile user={user} player={player} activeGladiator={activeGladiator} gladiators={gladiators} />} />
+          <Route path="*" element={<Navigate replace to="/" />} />
+        </Routes>
+      )}
+    </>
+  )
+}
+
+function App() {
+  const [token, setToken] = useState(getAccessToken)
+  const [session, setSession] = useState(null)
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    function handleExpiry() {
+      setToken(null)
+      setSession(null)
+      setNotice('Your session expired. Please log in again.')
+    }
+    window.addEventListener(sessionExpiredEvent, handleExpiry)
+    return () => window.removeEventListener(sessionExpiredEvent, handleExpiry)
+  }, [])
+
+  useEffect(() => {
+    if (!token) return
+    let cancelled = false
+    let expiryTimer
+    // Read the expiry only to schedule UI logout; the server validates the token.
+    try {
+      const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+      const { exp } = JSON.parse(atob(payload))
+      if (Number.isFinite(exp)) expiryTimer = setTimeout(() => expireSession(token), Math.max(0, exp * 1000 - Date.now()))
+    } catch { /* GET /auth/me rejects malformed tokens. */ }
+
+    getMe().then((user) => {
+      if (!cancelled && token === getAccessToken()) setSession({ token, user })
+    }).catch(() => {
+      if (cancelled || token !== getAccessToken()) return
+      setAccessToken(null)
+      setToken(null)
+      setSession(null)
+      setNotice('Could not verify your session. Please log in again.')
+    })
+    return () => {
+      cancelled = true
+      clearTimeout(expiryTimer)
+    }
+  }, [token])
+
+  async function signIn(credentials) {
+    const { accessToken } = await login(credentials)
+    setAccessToken(accessToken)
+    setToken(accessToken)
+    setNotice('')
+  }
+
+  function logout() {
+    setAccessToken(null)
+    setToken(null)
+    setSession(null)
+    setNotice('')
   }
 
   return (
     <div className="flex min-h-screen flex-col overflow-x-hidden bg-stone-950 font-sans text-amber-50 antialiased">
-      <Routes>
-        <Route path="/" element={<Home activeGladiator={activeGladiator} />} />
-        <Route path="/create-gladiator" element={<CreateGladiator onAdd={addGladiator} />} />
-        <Route
-          path="/hub"
-          element={
-            <Hub
-              activeGladiator={activeGladiator}
-              gladiators={gladiators}
-              playerGold={playerGold}
-            />
-          }
-        />
-        <Route path="/arena" element={activeGladiator ? <Arena key={activeId} activeGladiator={activeGladiator} /> : <Navigate to="/hub" replace />} />
-        <Route path="/leaderboard" element={<Leaderboard gladiators={gladiators} loading={loading} error={error} onEdit={editGladiator} onDelete={removeGladiator} />} />
-        <Route
-          path="/shop"
-          element={<Shop onPurchase={purchaseItem} playerGold={playerGold} />}
-        />
-        <Route path="/profile" element={<Profile profile={profile} />} />
-        <Route path="*" element={<Navigate replace to="/" />} />
-      </Routes>
-
+      {token ? session?.token === token ? <Game key={token} user={session.user} onLogout={logout} /> : (
+        <p className="flex-1 p-6" role="status">Verifying your session…</p>
+      ) : (
+        <Routes>
+          <Route path="/login" element={<AuthPage key="login" onSubmit={signIn} notice={notice} />} />
+          <Route path="/register" element={<AuthPage key="register" registering onSubmit={async (data) => {
+            await register(data)
+            setNotice('Account created. Log in to enter the arena.')
+          }} />} />
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      )}
       <footer className="mt-auto border-t border-amber-900 bg-stone-950 px-4 py-6 text-center font-serif text-sm text-stone-500">
         Gladiator&apos;s Ascent
       </footer>

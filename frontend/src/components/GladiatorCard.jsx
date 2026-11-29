@@ -1,4 +1,4 @@
-function GladiatorCard({ gladiator, rank, onEdit, onDelete }) {
+function GladiatorCard({ gladiator, rank, active, onActivate, onEdit, onDelete }) {
   const isDead = gladiator.status === 'Dead'
   const rowStyle = gladiator.isPlayer
     ? 'bg-amber-200 font-bold ring-3 ring-inset ring-amber-600'
@@ -16,7 +16,7 @@ function GladiatorCard({ gladiator, rank, onEdit, onDelete }) {
         {gladiator.name}
         {gladiator.isPlayer && (
           <span className="block text-xs uppercase tracking-wide text-red-950 sm:inline">
-            {' '}(Your Gladiator)
+            {' '}{active ? '(Active Gladiator)' : '(Your Gladiator)'}
           </span>
         )}
       </th>
@@ -27,7 +27,15 @@ function GladiatorCard({ gladiator, rank, onEdit, onDelete }) {
           {gladiator.status}
         </span>
       </td>
-      <td className="px-4 py-3 text-center">{gladiator.isPlayer && <div className="flex gap-2"><button type="button" className="rounded bg-stone-700 px-3 py-2 text-white" onClick={() => onEdit(gladiator)}>Edit</button><button type="button" className="rounded bg-red-900 px-3 py-2 text-white" onClick={() => onDelete(gladiator.id)}>Delete</button></div>}</td>
+      <td className="px-4 py-3 text-center">
+        {gladiator.isPlayer && (
+          <div className="flex flex-wrap gap-2">
+            {!active && !isDead && <button type="button" className="rounded bg-amber-800 px-3 py-2 text-white" onClick={() => onActivate(gladiator.id)}>Set active</button>}
+            <button type="button" className="rounded bg-stone-700 px-3 py-2 text-white" onClick={() => onEdit(gladiator)}>Edit</button>
+            <button type="button" className="rounded bg-red-900 px-3 py-2 text-white" onClick={() => onDelete(gladiator.id)}>Delete</button>
+          </div>
+        )}
+      </td>
     </tr>
   )
 }

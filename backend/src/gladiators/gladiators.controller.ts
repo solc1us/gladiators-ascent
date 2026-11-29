@@ -1,14 +1,36 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
-import { GladiatorsService } from './gladiators.service';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/jwt-auth.guard';
 import { CreateGladiatorDto } from './dto/create-gladiator.dto';
 import { UpdateGladiatorDto } from './dto/update-gladiator.dto';
+import { GladiatorsService } from './gladiators.service';
 
 @Controller('gladiators')
+@UseGuards(JwtAuthGuard)
 export class GladiatorsController {
   constructor(private readonly service: GladiatorsService) {}
-  @Get() findAll() { return this.service.findAll(); }
-  @Get(':id') findOne(@Param('id', ParseIntPipe) id: number) { return this.service.findOne(id); }
-  @Post() create(@Body() dto: CreateGladiatorDto) { return this.service.create(dto); }
-  @Patch(':id') update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateGladiatorDto) { return this.service.update(id, dto); }
-  @Delete(':id') remove(@Param('id', ParseIntPipe) id: number) { return this.service.remove(id); }
+
+  @Get()
+  findAll(@Req() request: AuthenticatedRequest) {
+    return this.service.findAll(request.user.id);
+  }
+
+  @Get(':id')
+  findOne(@Req() request: AuthenticatedRequest, @Param('id', ParseIntPipe) id: number) {
+    return this.service.findOne(request.user.id, id);
+  }
+
+  @Post()
+  create(@Req() request: AuthenticatedRequest, @Body() dto: CreateGladiatorDto) {
+    return this.service.create(request.user.id, dto);
+  }
+
+  @Patch(':id')
+  update(@Req() request: AuthenticatedRequest, @Param('id', ParseIntPipe) id: number, @Body() dto: UpdateGladiatorDto) {
+    return this.service.update(request.user.id, id, dto);
+  }
+
+  @Delete(':id')
+  remove(@Req() request: AuthenticatedRequest, @Param('id', ParseIntPipe) id: number) {
+    return this.service.remove(request.user.id, id);
+  }
 }

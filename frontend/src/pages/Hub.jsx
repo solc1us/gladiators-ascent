@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 
 function Hub({ activeGladiator, gladiators, playerGold }) {
+  const [showTournamentNotice, setShowTournamentNotice] = useState(false)
   if (!activeGladiator) {
-    return <><Header title="Gladiator Hub" /><main className="mx-auto w-full max-w-6xl flex-1 p-6"><p>No active gladiator. <Link className="text-amber-300 underline" to="/create-gladiator">Create a gladiator</Link>.</p></main></>
+    return <><Header title="Gladiator Hub" /><main className="mx-auto w-full max-w-6xl flex-1 p-6"><p>No active gladiator. <Link className="text-amber-300 underline" to="/create-gladiator">Create a gladiator</Link> or choose one on the <Link className="text-amber-300 underline" to="/leaderboard">leaderboard</Link>.</p></main></>
   }
   const sortedGladiators = [...gladiators].sort((a, b) => b.kills - a.kills)
   const rank = sortedGladiators.findIndex((gladiator) => gladiator.id === activeGladiator.id) + 1
@@ -115,12 +117,13 @@ function Hub({ activeGladiator, gladiators, playerGold }) {
           </h2>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             <Link className="action-link" to="/arena">Enter Arena</Link>
-            <button className="action-placeholder" type="button" disabled>Tournament</button>
+            <button className="action-link" type="button" onClick={() => setShowTournamentNotice(true)}>Tournament</button>
             <Link className="action-link" to="/shop">Shop</Link>
             <button className="action-placeholder" type="button" disabled>Equipment</button>
             <Link className="action-link" to="/leaderboard">Leaderboard</Link>
             <Link className="action-link" to="/profile">Player Profile</Link>
           </div>
+          {showTournamentNotice && <p role="status" className="mt-4 text-center text-amber-300">Fitur belum tersedia</p>}
         </nav>
       </main>
     </>

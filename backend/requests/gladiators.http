@@ -1,43 +1,78 @@
 @base = http://localhost:3000
-# Set this to an actual ID from GET all (Marcus is 11 only on a fresh seeded DB).
-@existingId = 11
+# Use an email and a throwaway password for a local manual test only.
+@email = recruit@example.test
+@password = local-test-only-42
+@token = {{login.response.body.$.accessToken}}
+@gladiatorId = {{createGladiator.response.body.$.id}}
 
-### Get all (IDs persist and sequences do not restart with NestJS)
+### Register once (201). Changing only email case still conflicts (409).
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{"username":"Recruit","email":"{{email}}","password":"{{password}}"}
+
+### Login to obtain a one-hour token (200; incorrect credentials return 401).
+# @name login
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"email":"{{email}}","password":"{{password}}"}
+
+### Current account
+GET {{base}}/auth/me
+Authorization: Bearer {{token}}
+
+### Player state (initially 850 gold, no active gladiator)
+GET {{base}}/player
+Authorization: Bearer {{token}}
+
+### Account leaderboard (initially ten bots)
 GET {{base}}/gladiators
+Authorization: Bearer {{token}}
 
-### Get an existing record using an ID returned above
-GET {{base}}/gladiators/{{existingId}}
-
-### Create a temporary record; subsequent requests use its returned ID
+### Create a player gladiator and make it active
 # @name createGladiator
 POST {{base}}/gladiators
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"name":"Aelius-{{$guid}}","style":"Agile"}
 
-### Update only the supplied field on the created record
-PATCH {{base}}/gladiators/{{createGladiator.response.body.$.id}}
+### Read the created gladiator. A different account's token should get 404.
+GET {{base}}/gladiators/{{gladiatorId}}
+Authorization: Bearer {{token}}
+
+### Update the created gladiator (only name and style are writable)
+PATCH {{base}}/gladiators/{{gladiatorId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"style":"Heavy"}
 
-### Restart NestJS before this request to verify persistence
-GET {{base}}/gladiators/{{createGladiator.response.body.$.id}}
-
-### Delete only the temporary record created above (returns deleted record)
-DELETE {{base}}/gladiators/{{createGladiator.response.body.$.id}}
-
-### Invalid DTO: 400
-POST {{base}}/gladiators
+### Select a living owned player gladiator. Bot or foreign IDs return 404.
+PATCH {{base}}/player/active-gladiator
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"name":"AB","style":"Unknown","kills":-1}
+{"gladiatorId":{{gladiatorId}}}
 
-### Missing gladiator: 404 (the temporary record must have been deleted)
-GET {{base}}/gladiators/{{createGladiator.response.body.$.id}}
+### Delete only the temporary gladiator; GET /player should now show a null active ID
+DELETE {{base}}/gladiators/{{gladiatorId}}
+Authorization: Bearer {{token}}
 
-### Duplicate name: 409 (requires the Maximus seed record)
+### Invalid DTO (400)
 POST {{base}}/gladiators
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"name":"AB","style":"Unknown"}
+
+### Duplicate name in this account (409)
+POST {{base}}/gladiators
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"name":"  MAXIMUS  ","style":"Balanced"}
+
+### Missing Authorization (401)
+GET {{base}}/gladiators

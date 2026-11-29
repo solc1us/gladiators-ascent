@@ -8,11 +8,40 @@ datasource db {
   provider = "postgresql"
 }
 
+model User {
+  id           Int            @id @default(autoincrement())
+  username     String
+  email        String         @unique
+  passwordHash String
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  profile      PlayerProfile?
+  gladiators   Gladiator[]
+}
+
+model PlayerProfile {
+  id                Int        @id @default(autoincrement())
+  userId            Int        @unique
+  user              User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gold              Int        @default(850)
+  activeGladiatorId Int?
+  activeGladiator   Gladiator? @relation(fields: [activeGladiatorId], references: [id], onDelete: SetNull)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  @@index([activeGladiatorId])
+}
+
 model Gladiator {
-  id       Int     @id @default(autoincrement())
-  name     String  @unique
-  style    String
-  kills    Int     @default(0)
-  status   String  @default("Alive")
-  isPlayer Boolean @default(true)
+  id               Int             @id @default(autoincrement())
+  name             String
+  style            String
+  kills            Int             @default(0)
+  status           String          @default("Alive")
+  isPlayer         Boolean         @default(true)
+  userId           Int?
+  user             User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activeInProfiles PlayerProfile[]
+
+  @@index([userId])
 }

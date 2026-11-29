@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import Header from '../components/Header.jsx'
 
-const enemy = {
-  name: 'Cassian',
+const enemyStats = {
   maxHp: 90,
   attack: 16,
   defense: 12,
@@ -23,7 +22,8 @@ function calculateAttack(attacker, defender) {
   }
 }
 
-function Arena({ activeGladiator }) {
+function Arena({ activeGladiator, opponent }) {
+  const enemy = { ...enemyStats, name: opponent.name }
   const [playerHp, setPlayerHp] = useState(() => Math.min(activeGladiator.hp, 82))
   const [enemyHp, setEnemyHp] = useState(61)
   const [round, setRound] = useState(1)

@@ -3,7 +3,7 @@ import GladiatorList from '../components/GladiatorList.jsx'
 import GladiatorSummary from '../components/GladiatorSummary.jsx'
 import Header from '../components/Header.jsx'
 
-function Leaderboard({ gladiators, loading, error, onEdit, onDelete }) {
+function Leaderboard({ gladiators, activeId, onActivate, onEdit, onDelete }) {
   const [showDead, setShowDead] = useState(true)
   const [editing, setEditing] = useState(null)
   const [name, setName] = useState('')
@@ -24,6 +24,11 @@ function Leaderboard({ gladiators, loading, error, onEdit, onDelete }) {
     } finally { setSaving(false) }
   }
 
+  async function handleActivate(id) {
+    setActionError('')
+    try { await onActivate(id) } catch { setActionError('Failed to set active gladiator.') }
+  }
+
   async function handleDelete(id) {
     if (!window.confirm('Delete this gladiator?')) return
     setActionError('')
@@ -40,8 +45,7 @@ function Leaderboard({ gladiators, loading, error, onEdit, onDelete }) {
         <section className="panel" aria-labelledby="rankings-heading">
           <h2 className="section-heading" id="rankings-heading">Rankings</h2>
           <p className="mb-5 max-w-3xl leading-7 text-stone-400">
-            Dead gladiators remain permanently recorded on the leaderboard but can no
-            longer earn kills.
+            Your gladiators and your account’s bots share this leaderboard. Select a living gladiator to take into the arena.
           </p>
           <button
             className="mb-5 min-h-11 rounded-md border border-amber-600 bg-red-950 px-4 py-2 font-bold hover:bg-red-900"
@@ -57,7 +61,11 @@ function Leaderboard({ gladiators, loading, error, onEdit, onDelete }) {
             <button className="rounded bg-red-900 px-4 py-2" disabled={saving}>Save</button>
             <button className="rounded bg-stone-700 px-4 py-2" type="button" onClick={() => setEditing(null)}>Cancel</button>
           </form>}
-          {loading ? <p>Loading gladiators...</p> : error ? <p role="alert" className="text-red-400">{error}</p> : <GladiatorList gladiators={gladiators} showDead={showDead} onEdit={(gladiator) => { setEditing(gladiator.id); setName(gladiator.name); setStyle(gladiator.style); setActionError('') }} onDelete={handleDelete} />}
+          <GladiatorList
+            gladiators={gladiators} showDead={showDead} activeId={activeId} onActivate={handleActivate}
+            onEdit={(gladiator) => { setEditing(gladiator.id); setName(gladiator.name); setStyle(gladiator.style); setActionError('') }}
+            onDelete={handleDelete}
+          />
         </section>
       </main>
     </>

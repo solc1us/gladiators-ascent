@@ -34,21 +34,22 @@ const shopSections = [
   },
 ]
 
-function Shop({ playerGold, onPurchase }) {
+function Shop({ playerGold }) {
+  const [simulatedGold, setSimulatedGold] = useState(playerGold)
   const [feedback, setFeedback] = useState(null)
 
   function handlePurchase(item) {
-    if (playerGold < item.price) {
-      setFeedback({ type: 'error', text: `Not enough gold to buy ${item.name}.` })
+    if (simulatedGold < item.price) {
+      setFeedback({ type: 'error', text: `Not enough simulated gold to buy ${item.name}.` })
       return
     }
 
-    if (!window.confirm(`Buy ${item.name} for ${item.price} Gold?`)) {
+    if (!window.confirm(`Simulate buying ${item.name} for ${item.price} gold?`)) {
       return
     }
 
-    onPurchase(item.price)
-    setFeedback({ type: 'success', text: `${item.name} purchased successfully.` })
+    setSimulatedGold((balance) => balance - item.price)
+    setFeedback({ type: 'success', text: `Simulated purchase: ${item.name}. No permanent changes were made.` })
   }
 
   return (
@@ -56,9 +57,10 @@ function Shop({ playerGold, onPurchase }) {
       <Header title="Gladiator Shop" />
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-8 sm:px-6 sm:py-12">
-        <p className="rounded-lg border border-amber-600 bg-stone-900 px-5 py-4 text-right font-bold shadow-xl">
-          Current Gold: <span className="ml-2 text-xl text-amber-300">{playerGold}</span>
-        </p>
+        <div className="rounded-lg border border-amber-600 bg-stone-900 px-5 py-4 shadow-xl">
+          <p>Saved gold: {playerGold} · Simulated balance: <strong className="text-amber-300">{simulatedGold}</strong></p>
+          <p className="mt-2 text-sm text-stone-400">Shop purchases are a simulation. They do not spend saved gold or grant equipment, and the balance resets when you leave.</p>
+        </div>
 
         {feedback && (
           <p
@@ -92,7 +94,7 @@ function Shop({ playerGold, onPurchase }) {
                     type="button"
                     onClick={() => handlePurchase(item)}
                   >
-                    Buy {item.name}
+                    Simulate buying {item.name}
                   </button>
                 </article>
               ))}

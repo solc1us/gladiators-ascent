@@ -4,19 +4,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateGladiatorDto } from './dto/create-gladiator.dto';
 import { UpdateGladiatorDto } from './dto/update-gladiator.dto';
 
+const omit = { userId: true } as const;
+
 @Injectable()
 export class GladiatorsService {
   constructor(private readonly prisma: PrismaService) {}
-
-  private async checkName(name: string, excludedId?: number) {
-    const existing = await this.prisma.gladiator.findFirst({
-      where: {
-        name: { equals: name.trim(), mode: 'insensitive' },
-        ...(excludedId !== undefined ? { id: { not: excludedId } } : {}),
-      },
-    });
-    if (existing) throw new ConflictException('Gladiator name already exists');
-  }
 
   private handleError(error: unknown): never {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -26,41 +18,46 @@ export class GladiatorsService {
     throw error;
   }
 
-  findAll() {
-    return this.prisma.gladiator.findMany({ orderBy: { id: 'asc' } });
+  findAll(userId: number) {
+    return this.prisma.gladiator.findMany({ where: { userId }, orderBy: { id: 'asc' }, omit });
   }
 
-  async findOne(id: number) {
-    const gladiator = await this.prisma.gladiator.findUnique({ where: { id } });
+  async findOne(userId: number, id: number) {
+    const gladiator = await this.prisma.gladiator.findUnique({ where: { id, userId }, omit });
     if (!gladiator) throw new NotFoundException('Gladiator not found');
     return gladiator;
   }
 
-  async create(dto: CreateGladiatorDto) {
-    await this.checkName(dto.name);
+  async create(userId: number, { name, style }: CreateGladiatorDto) {
     try {
-      return await this.prisma.gladiator.create({ data: { ...dto, name: dto.name.trim() } });
-    } catch (error) {
-      this.handleError(error);
-    }
-  }
-
-  async update(id: number, dto: UpdateGladiatorDto) {
-    await this.findOne(id);
-    if (dto.name !== undefined) await this.checkName(dto.name, id);
-    try {
-      return await this.prisma.gladiator.update({
-        where: { id },
-        data: { ...dto, ...(dto.name !== undefined ? { name: dto.name.trim() } : {}) },
+      return await this.prisma.$transaction(async (tx) => {
+        const gladiator = await tx.gladiator.create({
+          data: { userId, name: name.trim(), style },
+          omit,
+        });
+        await tx.playerProfile.update({ where: { userId }, data: { activeGladiatorId: gladiator.id } });
+        return gladiator;
       });
     } catch (error) {
       this.handleError(error);
     }
   }
 
-  async remove(id: number) {
+  async update(userId: number, id: number, { name, style }: UpdateGladiatorDto) {
     try {
-      return await this.prisma.gladiator.delete({ where: { id } });
+      return await this.prisma.gladiator.update({
+        where: { id, userId, isPlayer: true },
+        data: { name: name?.trim(), style },
+        omit,
+      });
+    } catch (error) {
+      this.handleError(error);
+    }
+  }
+
+  async remove(userId: number, id: number) {
+    try {
+      return await this.prisma.gladiator.delete({ where: { id, userId, isPlayer: true }, omit });
     } catch (error) {
       this.handleError(error);
     }

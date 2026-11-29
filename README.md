@@ -4,9 +4,9 @@ Gladiator's Ascent adalah game arcade berbasis web dengan sistem pertarungan gla
 
 Proyek ini dibuat sebagai tugas pengembangan web.
 
-## Current React + NestJS setup (Week 10)
+## Current React + NestJS setup (Week 11)
 
-The current application is in `frontend/` (React/Vite) and `backend/` (NestJS/PostgreSQL/Prisma 7). See [backend setup and verification](backend/README.md) for database migrations, seeding, API tests, and startup commands. The HTML descriptions below refer to the earlier implementation.
+The current application is in `frontend/` (React/Vite) and `backend/` (NestJS/PostgreSQL/Prisma 7). Configure `DATABASE_URL` and `JWT_SECRET`, apply the migration, and start both apps using the [setup instructions](backend/README.md). Register and log in to open your account's gladiator roster, leaderboard, and profile. The backend README also documents Bearer authentication and [manual API requests](backend/requests/gladiators.http). The HTML descriptions below refer to the earlier implementation.
 
 ## Halaman
 

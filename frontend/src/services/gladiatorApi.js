@@ -1,6 +1,43 @@
 import axios from 'axios'
 
-const api = axios.create({ baseURL: 'http://localhost:3000' })
+const baseURL = 'http://localhost:3000'
+const publicApi = axios.create({ baseURL })
+const api = axios.create({ baseURL })
+const tokenKey = 'gladiators.accessToken'
+export const sessionExpiredEvent = 'gladiators:session-expired'
+
+export const getAccessToken = () => sessionStorage.getItem(tokenKey)
+export function setAccessToken(token) {
+  if (token) sessionStorage.setItem(tokenKey, token)
+  else sessionStorage.removeItem(tokenKey)
+}
+
+export function expireSession(token) {
+  if (!token || token !== getAccessToken()) return
+  setAccessToken(null)
+  window.dispatchEvent(new Event(sessionExpiredEvent))
+}
+
+api.interceptors.request.use((config) => {
+  const destination = new URL(config.url, config.baseURL)
+  if (destination.origin !== baseURL) throw new Error('Protected requests must target the game API')
+  const token = getAccessToken()
+  if (token) config.headers.set('Authorization', `Bearer ${token}`)
+  return config
+})
+
+api.interceptors.response.use(undefined, (error) => {
+  if (error.response?.status === 401) {
+    expireSession(error.config?.headers?.get('Authorization')?.slice(7))
+  }
+  return Promise.reject(error)
+})
+
+export const register = (data) => publicApi.post('/auth/register', data).then((response) => response.data)
+export const login = (data) => publicApi.post('/auth/login', data).then((response) => response.data)
+export const getMe = () => api.get('/auth/me').then((response) => response.data)
+export const getPlayer = () => api.get('/player').then((response) => response.data)
+export const selectActiveGladiator = (gladiatorId) => api.patch('/player/active-gladiator', { gladiatorId }).then((response) => response.data)
 
 export const getGladiators = () => api.get('/gladiators').then((response) => response.data)
 export const getGladiator = (id) => api.get(`/gladiators/${id}`).then((response) => response.data)
