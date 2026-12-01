@@ -1,10 +1,11 @@
+import { summarizeGladiators } from '../services/leaderboard.js'
+
 function GladiatorSummary({ gladiators }) {
-  const alive = gladiators.filter((gladiator) => gladiator.status === 'Alive').length
-  const dead = gladiators.length - alive
+  const { total, living, deceased } = summarizeGladiators(gladiators)
   const summary = [
-    { label: 'Total Gladiator', value: gladiators.length, color: 'text-amber-300' },
-    { label: 'Gladiator Hidup', value: alive, color: 'text-emerald-400' },
-    { label: 'Gladiator Gugur', value: dead, color: 'text-red-400' },
+    { label: 'Total Gladiator', value: total, color: 'text-amber-300' },
+    { label: 'Gladiator Hidup', value: living, color: 'text-emerald-400' },
+    { label: 'Gladiator Gugur', value: deceased, color: 'text-red-400' },
   ]
 
   return (

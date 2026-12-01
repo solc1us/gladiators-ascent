@@ -1,4 +1,5 @@
-// Run from backend/ after npm run build. Requires port 3000 to be free.
+// Obsolete Week 10 script — do not run. It assumes unauthenticated CRUD and a shared roster.
+// Use the authenticated manual requests in gladiators.http instead.
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');

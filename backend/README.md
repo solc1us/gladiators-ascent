@@ -1,6 +1,6 @@
-# Week 11: Authentication and player state
+# Gladiator's Ascent API
 
-The NestJS API uses PostgreSQL and Prisma ORM 7.10.1. Use Node.js 20.19+, 22.12+, or 24+.
+The NestJS API uses PostgreSQL and Prisma ORM 7.10.1. Use Node.js 24 LTS for the fullstack project.
 
 ## Setup
 
@@ -12,14 +12,15 @@ From `backend/`, run `npm ci`. Keep your existing `.env`, or use `.env.example` 
 
 ```bash
 npx prisma validate
-npx prisma migrate dev
-npx prisma generate
+npx prisma migrate deploy
+# Optional: fill missing catalog items and initial bots without overwriting progress
+npx prisma db seed
 npm run start:dev
 ```
 
-In deployment, use `npx prisma migrate deploy` instead of `migrate dev`. Do not accept a reset prompt against a database containing data you need. The Week 11 migration preserves old Gladiator rows as unassigned records. They are not visible to any account and are not assigned at registration. The new uniqueness rule is enforced by a PostgreSQL expression index on `(userId, lower(name))`; keep it in future migrations.
+Use `migrate deploy` to apply the existing migrations; do not reset a database with saved progress. Legacy unassigned gladiators are not visible to accounts. Names are unique per account, ignoring case. The gameplay migration adds battle and equipment tables, populates the catalog, and grants starter gear to existing living player gladiators.
 
-Registering initializes a profile with 850 gold, no active gladiator, and ten bots in one transaction. `npx prisma db seed` is optional: it only fills missing bot names for existing accounts, never creates accounts or overwrites progress. It does not create a default player gladiator.
+Registering initializes a profile with 850 gold, no active gladiator, and ten bots in one transaction. The optional seed creates neither accounts nor player gladiators and does not overwrite existing progress.
 
 Frontend setup, from `frontend/`: `npm ci` and `npm run dev`. The browser client uses `http://localhost:3000` for the API. Use `npm run build` in each directory to check the build; the backend build and start scripts generate Prisma Client first.
 
@@ -30,12 +31,20 @@ Frontend setup, from `frontend/`: `npm ci` and `npm run dev`. The browser client
 | `POST /auth/register` | Public | Accepts `username`, `email`, `password`; returns `{ id, username, email }` |
 | `POST /auth/login` | Public | Accepts `email`, `password`; returns `{ accessToken }` |
 | `GET /auth/me` | Bearer | Returns `{ id, username, email }` |
-| `GET /player` | Bearer | Returns `{ gold, activeGladiatorId }` |
+| `GET /player` | Bearer | Returns gold, active gladiator ID, and active gladiator details (including stats and equipped items) |
+| `GET /player/history` | Bearer | Returns career totals, roster, and finished battles |
 | `PATCH /player/active-gladiator` | Bearer | Accepts `{ gladiatorId }`, returns the updated player state |
 | `GET /gladiators` and `GET /gladiators/:id` | Bearer | Reads this account's player gladiators and bots |
 | `POST /gladiators` | Bearer | Accepts `name` and `style`; creates a living player gladiator with zero kills and makes it active |
 | `PATCH /gladiators/:id` | Bearer | Edits only `name` and/or `style` on an owned player gladiator |
-| `DELETE /gladiators/:id` | Bearer | Deletes an owned player gladiator, returns it, and clears the active reference if necessary |
+| `DELETE /gladiators/:id` | Bearer | Deletes an owned player gladiator without battle history and clears the active reference if necessary |
+| `GET /battles/current` | Bearer | Returns the account's ongoing battle or most recent result, if any |
+| `POST /battles/start` | Bearer | Starts a fight with the active gladiator or returns the ongoing battle |
+| `POST /battles/:id/action` | Bearer | Accepts `{ action, round }` and resolves the turn server-side |
+| `GET /equipment/catalog` | Bearer | Lists purchasable items |
+| `GET /equipment/:gladiatorId` | Bearer | Returns an owned player gladiator's inventory |
+| `POST /equipment/:gladiatorId/purchase` | Bearer | Accepts `{ itemId }` and returns updated inventory and gold |
+| `PATCH /equipment/:gladiatorId` | Bearer | Accepts `{ itemId, equipped }` to equip or unequip an owned item |
 
 Register with a password of at least 8 characters and at most 72 UTF-8 bytes. Login next, then send `Authorization: Bearer <accessToken>` on protected requests. The React app provides the same flow. See [`requests/gladiators.http`](requests/gladiators.http) for manual requests using returned IDs and tokens. Missing or invalid authentication returns 401; inaccessible gladiators or invalid active targets return 404. Duplicate email or a duplicate name in the same account returns 409. Invalid DTOs return 400. Unknown fields such as `userId`, `kills`, `status`, and `isPlayer` are ignored by the global validation whitelist, and writes explicitly select allowed fields.
 
@@ -48,4 +57,10 @@ Register with a password of at least 8 characters and at most 72 UTF-8 bytes. Lo
 - **XSS and CSRF:** `sessionStorage` is scoped to the browser tab/session but remains readable by JavaScript running on the page. Keep React's default escaping, avoid injecting HTML, and review third-party scripts (the existing Tailwind CDN script runs on the page). Because tokens are sent by explicit headers, not cookies automatically included by the browser, normal cookie-based CSRF is less applicable; this does not protect against XSS. CORS allows the configured frontend origin and is not a substitute for authorization.
 - **Helmet:** adds browser security headers to API responses, including framing and content-type protections. A separately hosted frontend needs its own security headers.
 
-Shop purchases and arena battles remain simulations without saved inventory, combat results, bot kill progression, or career statistics. Tournament displays `Fitur belum tersedia`.
+Battle results, bot kills, purchases, and career history are persisted. Tournament displays `Fitur belum tersedia`.
+
+## Verification
+
+Run `npm run build` from `backend/` to generate Prisma Client and compile NestJS. Run `npm test` from `frontend/` for the pure JavaScript unit tests, and see the [root README](../README.md#unit-tests-week-12) for the function contracts.
+
+**Do not run `requests/verify-persistence.cjs`.** It is an obsolete Week 10 script that assumes unauthenticated Gladiator CRUD and a shared roster. Use [`requests/gladiators.http`](requests/gladiators.http) for authenticated manual API requests.

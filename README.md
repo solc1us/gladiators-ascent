@@ -1,60 +1,60 @@
 # Gladiator's Ascent
 
-Gladiator's Ascent adalah game arcade berbasis web dengan sistem pertarungan gladiator secara turn-based. Pemain dapat membuat gladiator, melihat statistik dan perlengkapan, bertarung di arena, membeli perlengkapan, dan mengejar peringkat tertinggi di leaderboard.
+Gladiator's Ascent is a single-player, turn-based arcade game. Create a gladiator, equip them, fight in the arena, and climb your account's leaderboard. Battles, gold, equipment, and career history are saved in PostgreSQL. Defeat is permanent for the gladiator, not the account. Tournament mode is not available.
 
-Proyek ini dibuat sebagai tugas pengembangan web.
+- `frontend/`: React, Vite, Tailwind CSS, and Axios
+- `backend/`: NestJS, JWT authentication, PostgreSQL, and Prisma ORM 7.10.1
+- [`gdd.md`](gdd.md): original game design reference
 
-## Current React + NestJS setup (Week 11)
+## Local setup
 
-The current application is in `frontend/` (React/Vite) and `backend/` (NestJS/PostgreSQL/Prisma 7). Configure `DATABASE_URL` and `JWT_SECRET`, apply the migration, and start both apps using the [setup instructions](backend/README.md). Register and log in to open your account's gladiator roster, leaderboard, and profile. The backend README also documents Bearer authentication and [manual API requests](backend/requests/gladiators.http). The HTML descriptions below refer to the earlier implementation.
+Use Node.js 24 LTS and a PostgreSQL database. In `backend/`, create `.env` from `.env.example` if you don't already have one, and set `DATABASE_URL` and a random `JWT_SECRET`. See the [backend setup guide](backend/README.md) for details.
 
-## Halaman
-
-- `index.html` - menu utama.
-- `create-gladiator.html` - form pembuatan gladiator.
-- `hub.html` - ringkasan gladiator, statistik, dan perlengkapan.
-- `arena.html` - tampilan pertarungan berbasis giliran.
-- `shop.html` - daftar perlengkapan yang dapat dibeli.
-- `leaderboard.html` - peringkat gladiator hidup dan mati.
-- `profile.html` - profil pemain dan riwayat gladiator.
-
-## Struktur Proyek
-
-```text
-gladiators-ascent/
-|-- assets/
-|   `-- images/
-|-- docs/
-|   `-- screenshot/
-|-- arena.html
-|-- create-gladiator.html
-|-- hub.html
-|-- index.html
-|-- leaderboard.html
-|-- profile.html
-|-- shop.html
-`-- README.md
+```bash
+cd backend
+npm ci
+npx prisma migrate deploy
+# Optional: fill missing catalog items and initial bots without overwriting progress
+npx prisma db seed
+npm run start:dev
 ```
 
-## Cara Menjalankan
+In another terminal, from the project root:
 
-1. Clone projek github.
-2. Buka `index.html` menggunakan browser.
-3. Gunakan menu dan navigasi untuk berpindah halaman.
+```bash
+cd frontend
+npm ci
+npm run dev
+```
 
-## React + Vite
+Open `http://localhost:5173`, register, and sign in. The API listens on `http://localhost:3000`. The backend start and build scripts generate Prisma Client automatically. For a local production frontend build, run `npm run build` and `npm run preview -- --port 5173` in `frontend/`; stop the Vite development server first to keep the configured CORS origin.
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+## Unit tests (Week 12)
 
-Currently, two official plugins are available:
+From `frontend/`:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+npm test          # Run all Vitest tests once
+npm run test:watch
+npm run lint
+npm run build
+```
 
-### React Compiler
+The pure JavaScript tests run without a browser, API, or database:
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Function | Contract |
+| --- | --- |
+| `getVisibleRankedGladiators(gladiators, showDead = true)` | Takes the already-ordered leaderboard and returns `{ gladiator, rank }` entries with one-based ranks from the original array. Hiding dead gladiators leaves gaps in ranks and does not mutate the input. |
+| `summarizeGladiators(gladiators)` | Counts `Alive` and `Dead` records and returns `{ total, living, deceased }`. An empty list returns zeros. |
+| `describeBonuses(bonuses)` | Formats known equipment stats into a list of labels, such as `Attack +8` and `Accuracy -5%`. Positive values get `+`; negative values keep `-`; zero has no sign. An empty object returns an empty list. |
 
-### Expanding the ESLint configuration
+`GladiatorList` and `GladiatorSummary` use the leaderboard helpers. Shop and Equipment use the bonus formatter. The old `backend/requests/verify-persistence.cjs` is a Week 10 script incompatible with the authenticated API; do not run it. See the [authenticated REST Client examples](backend/requests/gladiators.http) for manual requests.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Lighthouse baseline and comparison
+
+Stage A does not change image assets, leaderboard pagination, or Tailwind loading. Capture the baseline before starting Stage B. For a meaningful comparison, use the same routes, account data, device settings, and build/preview setup for both runs.
+
+| Audit | Results | Supporting screenshot |
+| --- | --- | --- |
+| Before optimization | Pending user audit | Not captured |
+| After optimization | Stage B pending | Not captured |

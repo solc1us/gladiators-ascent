@@ -13,6 +13,8 @@ function Shop({ playerGold, activeGladiator, onPurchase }) {
   const [busy, setBusy] = useState(false)
 
   async function buy(item) {
+    if (!window.confirm(`Buy ${item.name} for ${item.price} gold?`)) return
+
     setBusy(true)
     setFeedback(null)
     try {

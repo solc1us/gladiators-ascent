@@ -5,6 +5,7 @@ import { randomInt } from './combat';
 export async function finishBattle(tx: Prisma.TransactionClient, battle: Battle, status: 'VICTORY' | 'DEFEAT') {
   const { userId, playerId, botId } = battle;
   if (status === 'DEFEAT') {
+    await tx.gladiator.update({ where: { id: botId, userId, isPlayer: false, status: 'Alive' }, data: { kills: { increment: 1 } } });
     await tx.gladiator.update({ where: { id: playerId, userId }, data: { status: 'Dead' } });
     await tx.playerProfile.updateMany({ where: { userId, activeGladiatorId: playerId }, data: { activeGladiatorId: null } });
     return;

@@ -1,7 +1,9 @@
 import GladiatorCard from './GladiatorCard.jsx'
+import { getVisibleRankedGladiators } from '../services/leaderboard.js'
 
 function GladiatorList({ gladiators, showDead = true, activeId, onActivate, onEdit, onDelete }) {
-  if (!gladiators.some((gladiator) => showDead || gladiator.status !== 'Dead')) {
+  const visible = getVisibleRankedGladiators(gladiators, showDead)
+  if (visible.length === 0) {
     return (
       <p className="rounded-lg border border-amber-900 bg-stone-950 p-5 text-center text-stone-400">
         Belum ada data gladiator
@@ -31,11 +33,9 @@ function GladiatorList({ gladiators, showDead = true, activeId, onActivate, onEd
           </tr>
         </thead>
         <tbody className="divide-y divide-amber-900 bg-amber-50 text-stone-950">
-          {gladiators.map((gladiator, index) =>
-            showDead || gladiator.status !== 'Dead' ? (
-              <GladiatorCard gladiator={gladiator} key={gladiator.id} rank={index + 1} active={gladiator.id === activeId} onActivate={onActivate} onEdit={onEdit} onDelete={onDelete} />
-            ) : null,
-          )}
+          {visible.map(({ gladiator, rank }) => (
+            <GladiatorCard gladiator={gladiator} key={gladiator.id} rank={rank} active={gladiator.id === activeId} onActivate={onActivate} onEdit={onEdit} onDelete={onDelete} />
+          ))}
         </tbody>
       </table>
     </div>
