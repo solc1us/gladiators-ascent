@@ -2,8 +2,9 @@ import { useState } from 'react'
 import GladiatorList from '../components/GladiatorList.jsx'
 import GladiatorSummary from '../components/GladiatorSummary.jsx'
 import Header from '../components/Header.jsx'
+import { errorMessage } from '../services/gladiatorApi.js'
 
-function Leaderboard({ gladiators, activeId, onActivate, onEdit, onDelete }) {
+function Leaderboard({ gladiators, activeId, rank, onActivate, onEdit, onDelete }) {
   const [showDead, setShowDead] = useState(true)
   const [editing, setEditing] = useState(null)
   const [name, setName] = useState('')
@@ -19,20 +20,19 @@ function Leaderboard({ gladiators, activeId, onActivate, onEdit, onDelete }) {
       await onEdit(editing, { name: name.trim(), style })
       setEditing(null)
     } catch (requestError) {
-      const message = requestError.response?.data?.message
-      setActionError(Array.isArray(message) ? message.join(', ') : message || 'Failed to update gladiator.')
+      setActionError(errorMessage(requestError, 'Failed to update gladiator.'))
     } finally { setSaving(false) }
   }
 
   async function handleActivate(id) {
     setActionError('')
-    try { await onActivate(id) } catch { setActionError('Failed to set active gladiator.') }
+    try { await onActivate(id) } catch (error) { setActionError(errorMessage(error, 'Failed to set active gladiator.')) }
   }
 
   async function handleDelete(id) {
     if (!window.confirm('Delete this gladiator?')) return
     setActionError('')
-    try { await onDelete(id) } catch { setActionError('Failed to delete gladiator.') }
+    try { await onDelete(id) } catch (error) { setActionError(errorMessage(error, 'Failed to delete gladiator.')) }
   }
 
   return (
@@ -47,6 +47,7 @@ function Leaderboard({ gladiators, activeId, onActivate, onEdit, onDelete }) {
           <p className="mb-5 max-w-3xl leading-7 text-stone-400">
             Your gladiators and your account’s bots share this leaderboard. Select a living gladiator to take into the arena.
           </p>
+          {rank && <p className="mb-4 font-bold text-amber-300" role="status">{rank === 1 ? 'Achievement unlocked: Rank #1 Gladiator!' : `Your active gladiator ranks #${rank}.`}</p>}
           <button
             className="mb-5 min-h-11 rounded-md border border-amber-600 bg-red-950 px-4 py-2 font-bold hover:bg-red-900"
             type="button"

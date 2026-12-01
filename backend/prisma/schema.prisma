@@ -17,6 +17,7 @@ model User {
   updatedAt    DateTime       @updatedAt
   profile      PlayerProfile?
   gladiators   Gladiator[]
+  battles      Battle[]
 }
 
 model PlayerProfile {
@@ -24,6 +25,7 @@ model PlayerProfile {
   userId            Int        @unique
   user              User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   gold              Int        @default(850)
+  deletedGladiators Int        @default(0)
   activeGladiatorId Int?
   activeGladiator   Gladiator? @relation(fields: [activeGladiatorId], references: [id], onDelete: SetNull)
   createdAt         DateTime   @default(now())
@@ -42,6 +44,65 @@ model Gladiator {
   userId           Int?
   user             User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
   activeInProfiles PlayerProfile[]
+  inventory        InventoryItem[]
+  playerBattles    Battle[] @relation("PlayerBattles")
+  botBattles       Battle[] @relation("BotBattles")
 
   @@index([userId])
+}
+
+enum BattleStatus {
+  ONGOING
+  VICTORY
+  DEFEAT
+}
+
+model Battle {
+  id           Int          @id @default(autoincrement())
+  userId       Int
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  playerId     Int
+  player       Gladiator    @relation("PlayerBattles", fields: [playerId], references: [id], onDelete: Restrict)
+  botId        Int
+  bot          Gladiator    @relation("BotBattles", fields: [botId], references: [id], onDelete: Restrict)
+  playerState  Json
+  botState     Json
+  round        Int          @default(1)
+  log          String[]
+  status       BattleStatus @default(ONGOING)
+  goldEarned   Int          @default(0)
+  startedAt    DateTime     @default(now())
+  finishedAt   DateTime?
+
+  @@index([userId, id])
+  @@index([playerId])
+  @@index([botId])
+}
+
+enum EquipmentSlot {
+  Weapon
+  Armor
+  Helmet
+  Shield
+}
+
+model EquipmentItem {
+  id        String          @id
+  name      String
+  slot      EquipmentSlot
+  price     Int
+  available Boolean         @default(true)
+  bonuses   Json
+  inventory InventoryItem[]
+}
+
+model InventoryItem {
+  gladiatorId  Int
+  gladiator    Gladiator      @relation(fields: [gladiatorId], references: [id], onDelete: Cascade)
+  itemId       String
+  item         EquipmentItem  @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  equippedSlot EquipmentSlot?
+
+  @@id([gladiatorId, itemId])
+  @@unique([gladiatorId, equippedSlot])
 }

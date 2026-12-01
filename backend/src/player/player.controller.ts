@@ -13,6 +13,11 @@ export class PlayerController {
     return this.player.findOne(request.user.id);
   }
 
+  @Get('history')
+  history(@Req() request: AuthenticatedRequest) {
+    return this.player.history(request.user.id);
+  }
+
   @Patch('active-gladiator')
   selectGladiator(@Req() request: AuthenticatedRequest, @Body() dto: SelectGladiatorDto) {
     return this.player.selectGladiator(request.user.id, dto.gladiatorId);

@@ -1,186 +1,109 @@
 import { useState } from 'react'
+import { Link, Navigate } from 'react-router-dom'
 import Header from '../components/Header.jsx'
+import { errorMessage, getCurrentBattle, playBattleTurn, startBattle } from '../services/gladiatorApi.js'
+import { useResource } from '../services/useResource.js'
 
-const enemyStats = {
-  maxHp: 90,
-  attack: 16,
-  defense: 12,
-  accuracy: 74,
-  evasion: 15,
+const actions = [
+  ['Attack', 'Strike with standard accuracy and damage.'],
+  ['Heavy Attack', 'Deal more damage at the cost of accuracy.'],
+  ['Defend', 'Reduce incoming damage for this turn.'],
+  ['Focus', 'Boost accuracy and critical chance on your next attack.'],
+  ['Recover', 'Restore a small amount of HP. Uses are limited.'],
+]
+
+function Combatant({ fighter, enemy }) {
+  return (
+    <article className="rounded-lg border border-amber-900 border-t-4 bg-stone-950 p-5">
+      <h3 className={`font-serif text-2xl font-bold ${enemy ? 'text-red-300' : 'text-amber-300'}`}>{fighter.name}</h3>
+      <p className="mt-2 font-bold">HP: {fighter.hp} / {fighter.maxHp}</p>
+      <progress className="w-full accent-amber-500" value={fighter.hp} max={fighter.maxHp} aria-label={`${fighter.name} health`} />
+      <p className="mt-2 text-sm text-stone-300">Attack {fighter.attack} · Defense {fighter.defense} · Accuracy {fighter.accuracy}% · Evasion {fighter.evasion}%</p>
+      {fighter.focused && <p className="text-sm text-amber-300">Focused</p>}
+    </article>
+  )
 }
 
-function calculateAttack(attacker, defender) {
-  const hitChance = Math.max(5, Math.min(95, attacker.accuracy - defender.evasion))
+function Arena({ activeGladiator, onProgress, playerRank }) {
+  const { data: battle, error: loadError, loading, setData } = useResource(getCurrentBattle)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
 
-  if (Math.random() * 100 >= hitChance) {
-    return { hit: false, damage: 0 }
+  async function submit(request) {
+    setError('')
+    setBusy(true)
+    try {
+      const updated = await request()
+      setData(updated)
+      if (battle?.status !== 'ONGOING' || updated.status !== 'ONGOING') await onProgress()
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Could not complete the request.'))
+      // The server may have accepted this turn before the connection failed.
+      try {
+        setData(await getCurrentBattle())
+        await onProgress()
+      } catch { /* Keep the last known snapshot visible. */ }
+    } finally {
+      setBusy(false)
+    }
   }
 
-  return {
-    hit: true,
-    damage: Math.max(1, attacker.attack - Math.floor(defender.defense / 2)),
-  }
-}
-
-function Arena({ activeGladiator, opponent }) {
-  const enemy = { ...enemyStats, name: opponent.name }
-  const [playerHp, setPlayerHp] = useState(() => Math.min(activeGladiator.hp, 82))
-  const [enemyHp, setEnemyHp] = useState(61)
-  const [round, setRound] = useState(1)
-  const [battleLog, setBattleLog] = useState([
-    `Battle begins. ${activeGladiator.name} attacks first.`,
-  ])
-  const [battleResult, setBattleResult] = useState('')
-
-  function handleAttack() {
-    if (battleResult) {
-      return
-    }
-
-    const events = []
-    const playerAttack = calculateAttack(activeGladiator, enemy)
-    const nextEnemyHp = Math.max(0, enemyHp - playerAttack.damage)
-
-    events.push(
-      playerAttack.hit
-        ? `${activeGladiator.name} hits ${enemy.name} for ${playerAttack.damage} damage.`
-        : `${activeGladiator.name} misses ${enemy.name}.`,
-    )
-    setEnemyHp(nextEnemyHp)
-
-    if (nextEnemyHp === 0) {
-      const result = `Victory! ${enemy.name} has been defeated.`
-      setBattleResult(result)
-      setBattleLog((currentLog) => [...currentLog, ...events, result])
-      return
-    }
-
-    const enemyAttack = calculateAttack(enemy, activeGladiator)
-    const nextPlayerHp = Math.max(0, playerHp - enemyAttack.damage)
-
-    events.push(
-      enemyAttack.hit
-        ? `${enemy.name} hits ${activeGladiator.name} for ${enemyAttack.damage} damage.`
-        : `${enemy.name} misses ${activeGladiator.name}.`,
-    )
-    setPlayerHp(nextPlayerHp)
-
-    if (nextPlayerHp === 0) {
-      const result = `Defeat! ${activeGladiator.name} has fallen.`
-      setBattleResult(result)
-      setBattleLog((currentLog) => [...currentLog, ...events, result])
-      return
-    }
-
-    setRound((currentRound) => currentRound + 1)
-    setBattleLog((currentLog) => [...currentLog, ...events])
-  }
+  if (!loading && !loadError && !battle && !activeGladiator) return <Navigate to="/create-gladiator" replace />
+  const ongoing = battle?.status === 'ONGOING'
+  const victory = battle?.status === 'VICTORY'
+  const defeat = battle?.status === 'DEFEAT'
+  const player = battle?.playerState
 
   return (
     <>
       <Header title="Arena Battle" />
-
-      <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-6 px-4 py-8 sm:px-6 sm:py-12">
-        <section className="panel" aria-labelledby="battle-status-heading">
-          <h2 className="section-heading" id="battle-status-heading">Battle Status</h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <p className="rounded-md border border-amber-900 bg-stone-950 px-4 py-3 text-center font-bold">
-              Turn: <span className="text-amber-300">{battleResult || 'Player'}</span>
-            </p>
-            <p className="rounded-md border border-amber-900 bg-stone-950 px-4 py-3 text-center font-bold">
-              Round: <span className="text-amber-300">{round}</span>
-            </p>
-            {battleResult && (
-              <p
-                className="rounded-md border border-amber-600 bg-stone-950 px-4 py-3 text-center font-bold text-amber-300 sm:col-span-2"
-                role="status"
-              >
-                {battleResult}
-              </p>
-            )}
-          </div>
-        </section>
-
-        <section className="panel" aria-labelledby="combatants-heading">
-          <h2 className="section-heading" id="combatants-heading">Combatants</h2>
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <article className="rounded-lg border border-amber-900 border-t-4 border-t-amber-600 bg-stone-950 p-5">
-              <h3 className="font-serif text-2xl font-bold text-amber-300">
-                {activeGladiator.name}
-              </h3>
-              <p className="mt-2 font-bold">
-                HP: <span className="text-emerald-400">{playerHp} / {activeGladiator.maxHp}</span>
-              </p>
-              <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
-                <dt className="text-stone-400">Attack</dt><dd className="text-right font-bold">{activeGladiator.attack}</dd>
-                <dt className="text-stone-400">Defense</dt><dd className="text-right font-bold">{activeGladiator.defense}</dd>
-                <dt className="text-stone-400">Accuracy</dt><dd className="text-right font-bold">{activeGladiator.accuracy}%</dd>
-                <dt className="text-stone-400">Evasion</dt><dd className="text-right font-bold">{activeGladiator.evasion}%</dd>
-              </dl>
-            </article>
-
-            <article className="rounded-lg border border-amber-900 border-t-4 border-t-red-700 bg-stone-950 p-5">
-              <h3 className="font-serif text-2xl font-bold text-red-300">{enemy.name}</h3>
-              <p className="mt-2 font-bold">
-                HP: <span className="text-red-400">{enemyHp} / {enemy.maxHp}</span>
-              </p>
-              <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
-                <dt className="text-stone-400">Attack</dt><dd className="text-right font-bold">{enemy.attack}</dd>
-                <dt className="text-stone-400">Defense</dt><dd className="text-right font-bold">{enemy.defense}</dd>
-                <dt className="text-stone-400">Accuracy</dt><dd className="text-right font-bold">{enemy.accuracy}%</dd>
-                <dt className="text-stone-400">Evasion</dt><dd className="text-right font-bold">{enemy.evasion}%</dd>
-              </dl>
-            </article>
-          </div>
-        </section>
-
-        <section className="panel" aria-labelledby="actions-heading">
-          <h2 className="section-heading" id="actions-heading">Battle Actions</h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <article className="flex flex-col rounded-lg border border-amber-900 bg-stone-950 p-4">
-              <h3 className="font-serif text-lg font-bold text-amber-300">Attack</h3>
-              <p className="mt-2 flex-1 text-sm leading-6 text-stone-400">
-                Standard attack with normal accuracy and damage.
-              </p>
-              <button
-                className="mt-4 min-h-11 rounded-md border border-amber-600 bg-red-950 px-3 py-2 font-bold hover:bg-red-900 disabled:cursor-not-allowed disabled:opacity-50"
-                type="button"
-                onClick={handleAttack}
-                disabled={Boolean(battleResult)}
-              >
-                Attack
-              </button>
-            </article>
-            {[
-              ['Heavy Attack', 'Higher damage but lower accuracy.'],
-              ['Defend', 'Increase defense for one turn.'],
-              ['Focus', 'Increase accuracy and critical chance for the next attack.'],
-              ['Recover', 'Recover a small amount of HP. Limited uses per battle.'],
-            ].map(([name, description]) => (
-              <article className="flex flex-col rounded-lg border border-amber-900 bg-stone-950 p-4" key={name}>
-                <h3 className="font-serif text-lg font-bold text-amber-300">{name}</h3>
-                <p className="mt-2 flex-1 text-sm leading-6 text-stone-400">{description}</p>
-                <button
-                  className="mt-4 min-h-11 cursor-not-allowed rounded-md border border-stone-700 bg-stone-800 px-3 py-2 font-bold opacity-50"
-                  type="button"
-                  disabled
-                >
-                  {name}
-                </button>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section className="panel" aria-labelledby="battle-log-heading">
-          <h2 className="section-heading" id="battle-log-heading">Battle Log</h2>
-          <ol
-            className="list-decimal space-y-2 rounded-lg border-l-4 border-amber-600 bg-stone-950 py-4 pr-4 pl-12 text-sm text-stone-300 sm:text-base"
-            aria-live="polite"
-          >
-            {battleLog.map((event, index) => <li key={`${index}-${event}`}>{event}</li>)}
-          </ol>
-        </section>
+      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-8 sm:px-6 sm:py-12">
+        {loading && <p role="status">Loading battle…</p>}
+        {(loadError || error) && <p role="alert" className="text-red-300">{loadError || error}</p>}
+        {!loading && !loadError && !ongoing && (
+          <section className="panel" aria-live="polite">
+            <h2 className="section-heading">{victory ? 'Victory!' : defeat ? 'Defeat' : 'Enter the arena'}</h2>
+            {victory && <p>{battle.botState.name} has fallen. {player.name} gains 1 kill and you earn {battle.goldEarned} gold.</p>}
+            {defeat && <p>{player.name} has fallen permanently. Their record and equipment are preserved, and your account keeps its gold.</p>}
+            {victory && battle.playerId === activeGladiator?.id && playerRank === 1 && <p className="mt-2 font-bold text-amber-300">Achievement unlocked: Rank #1 Gladiator!</p>}
+            {!battle && <p className="text-stone-300">{activeGladiator?.name} will face a living challenger at full health.</p>}
+            <div className="mt-4 flex flex-wrap gap-3">
+              {activeGladiator && <button className="action-link disabled:opacity-50" type="button" disabled={busy} onClick={() => submit(startBattle)}>{battle ? 'Fight again' : 'Start battle'}</button>}
+              {!activeGladiator && <Link className="action-link" to="/create-gladiator">Create a gladiator</Link>}
+              <Link className="action-link" to={defeat ? '/profile' : '/hub'}>{defeat ? 'View career history' : 'Gladiator Hub'}</Link>
+            </div>
+          </section>
+        )}
+        {battle && (
+          <>
+            <section className="panel">
+              <h2 className="section-heading">Round {battle.round}{ongoing ? ' · Your turn' : ''}</h2>
+              <div className="grid gap-5 md:grid-cols-2">
+                <Combatant fighter={player} />
+                <Combatant fighter={battle.botState} enemy />
+              </div>
+            </section>
+            {ongoing && <section className="panel">
+              <h2 className="section-heading">Battle Actions</h2>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                {actions.map(([action, description]) => (
+                  <article className="flex flex-col gap-3 rounded-lg border border-amber-900 bg-stone-950 p-4" key={action}>
+                    <p className="flex-1 text-sm text-stone-300">{description} {action === 'Recover' && `(${player.recoveries} left)`}</p>
+                    <button className="action-link disabled:opacity-50" type="button"
+                      disabled={busy || (action === 'Recover' && (!player.recoveries || player.hp === player.maxHp))}
+                      onClick={() => submit(() => playBattleTurn(battle.id, action, battle.round))}>{action}</button>
+                  </article>
+                ))}
+              </div>
+            </section>}
+            <section className="panel">
+              <h2 className="section-heading">Battle Log</h2>
+              <ol reversed className="max-h-80 list-decimal space-y-2 overflow-y-auto rounded-lg border-l-4 border-amber-600 bg-stone-950 py-4 pr-4 pl-12 text-sm text-stone-300" aria-live="polite">
+                {battle.log.slice().reverse().map((event, index) => <li key={battle.log.length - index}>{event}</li>)}
+              </ol>
+            </section>
+          </>
+        )}
       </main>
     </>
   )

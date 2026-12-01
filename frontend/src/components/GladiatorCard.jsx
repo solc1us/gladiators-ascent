@@ -1,10 +1,7 @@
 function GladiatorCard({ gladiator, rank, active, onActivate, onEdit, onDelete }) {
   const isDead = gladiator.status === 'Dead'
-  const rowStyle = gladiator.isPlayer
-    ? 'bg-amber-200 font-bold ring-3 ring-inset ring-amber-600'
-    : isDead
-      ? 'bg-stone-400 text-stone-700'
-      : 'hover:bg-amber-100'
+  const rowStyle = active ? 'bg-amber-200 font-bold ring-3 ring-inset ring-amber-600'
+    : isDead ? 'bg-stone-400 text-stone-700' : 'hover:bg-amber-100'
   const statusStyle = isDead
     ? 'bg-stone-700 text-stone-100'
     : 'bg-emerald-800 text-emerald-100'
@@ -31,8 +28,10 @@ function GladiatorCard({ gladiator, rank, active, onActivate, onEdit, onDelete }
         {gladiator.isPlayer && (
           <div className="flex flex-wrap gap-2">
             {!active && !isDead && <button type="button" className="rounded bg-amber-800 px-3 py-2 text-white" onClick={() => onActivate(gladiator.id)}>Set active</button>}
-            <button type="button" className="rounded bg-stone-700 px-3 py-2 text-white" onClick={() => onEdit(gladiator)}>Edit</button>
-            <button type="button" className="rounded bg-red-900 px-3 py-2 text-white" onClick={() => onDelete(gladiator.id)}>Delete</button>
+            {!isDead && <button type="button" className="rounded bg-stone-700 px-3 py-2 text-white" onClick={() => onEdit(gladiator)}>Edit</button>}
+            {gladiator.hasBattleHistory ? <span className="self-center text-xs">History preserved</span> : (
+              <button type="button" className="rounded bg-red-900 px-3 py-2 text-white" onClick={() => onDelete(gladiator.id)}>Delete</button>
+            )}
           </div>
         )}
       </td>

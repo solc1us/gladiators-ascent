@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Arena from './pages/Arena.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import CreateGladiator from './pages/CreateGladiator.jsx'
+import Equipment from './pages/Equipment.jsx'
 import Home from './pages/Home.jsx'
 import Hub from './pages/Hub.jsx'
 import Leaderboard from './pages/Leaderboard.jsx'
@@ -13,55 +14,66 @@ import {
   getPlayer, login, register, selectActiveGladiator, sessionExpiredEvent, setAccessToken, updateGladiator,
 } from './services/gladiatorApi.js'
 
-const styleStats = {
-  Balanced: { attack: 15, defense: 10, accuracy: 75, evasion: 10 },
-  Heavy: { attack: 19, defense: 14, accuracy: 65, evasion: 6 },
-  Agile: { attack: 13, defense: 8, accuracy: 85, evasion: 16 },
+async function loadGame() {
+  const [gladiators, player] = await Promise.all([getGladiators(), getPlayer()])
+  return { gladiators, player }
 }
 
 function Game({ user, onLogout }) {
-  const [gladiators, setGladiators] = useState([])
-  const [player, setPlayer] = useState(null)
+  const [game, setGame] = useState(null)
   const [error, setError] = useState('')
+  const refreshVersion = useRef(0)
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([getGladiators(), getPlayer()]).then(([records, profile]) => {
-      if (cancelled) return
-      setGladiators(records)
-      setPlayer(profile)
+    loadGame().then((data) => {
+      if (!cancelled) setGame(data)
     }).catch(() => {
       if (!cancelled) setError('Could not load player data. Reload the page to try again.')
     })
     return () => { cancelled = true }
   }, [])
 
-  const activeRecord = gladiators.find(({ id, isPlayer, status }) => id === player?.activeGladiatorId && isPlayer && status === 'Alive')
-  const activeGladiator = activeRecord ? {
-    ...activeRecord, hp: 100, maxHp: 100, ...styleStats[activeRecord.style], critical: 5, block: 5,
-    equipment: { weapon: 'Iron Sword', armor: 'Leather Armor', helmet: 'None', shield: 'Round Shield' },
-  } : null
-  const opponent = gladiators.find(({ isPlayer, status }) => !isPlayer && status === 'Alive')
+  const { gladiators, player } = game ?? {}
+  const activeGladiator = player?.activeGladiator
+  const rankIndex = activeGladiator ? gladiators.findIndex(({ id }) => id === activeGladiator.id) : -1
+  const playerRank = rankIndex >= 0 ? rankIndex + 1 : null
+
+  async function refreshGame() {
+    const version = ++refreshVersion.current
+    try {
+      const data = await loadGame()
+      if (version !== refreshVersion.current) return
+      setGame(data)
+      setError('')
+    } catch {
+      if (version === refreshVersion.current) setError('Could not refresh player data. Reload the page to see the latest state.')
+    }
+  }
 
   async function addGladiator(data) {
-    const created = await createGladiator(data)
-    setGladiators((current) => [...current, created])
-    setPlayer((current) => ({ ...current, activeGladiatorId: created.id }))
+    await createGladiator(data)
+    await refreshGame()
   }
 
   async function editGladiator(id, data) {
-    const updated = await updateGladiator(id, data)
-    setGladiators((current) => current.map((item) => item.id === id ? updated : item))
+    await updateGladiator(id, data)
+    await refreshGame()
   }
 
   async function removeGladiator(id) {
     await deleteGladiator(id)
-    setGladiators((current) => current.filter((item) => item.id !== id))
-    setPlayer((current) => current.activeGladiatorId === id ? { ...current, activeGladiatorId: null } : current)
+    await refreshGame()
   }
 
   async function activateGladiator(id) {
-    setPlayer(await selectActiveGladiator(id))
+    await selectActiveGladiator(id)
+    await refreshGame()
+  }
+
+  async function updateGold(gold) {
+    setGame((current) => ({ ...current, player: { ...current.player, gold } }))
+    await refreshGame()
   }
 
   return (
@@ -70,17 +82,17 @@ function Game({ user, onLogout }) {
         <span className="break-all text-stone-300">Signed in as {user.username}</span>
         <button type="button" className="rounded border border-amber-700 px-3 py-2 hover:bg-red-950" onClick={onLogout}>Log out</button>
       </div>
-      {error ? <p className="flex-1 p-6 text-red-400" role="alert">{error}</p> : !player ? <p className="flex-1 p-6" role="status">Loading player data…</p> : (
+      {error && <p className="p-6 text-red-400" role="alert">{error}</p>}
+      {!game ? !error && <p className="flex-1 p-6" role="status">Loading player data…</p> : (
         <Routes>
           <Route path="/" element={<Home activeGladiator={activeGladiator} />} />
           <Route path="/create-gladiator" element={<CreateGladiator onAdd={addGladiator} />} />
-          <Route path="/hub" element={<Hub activeGladiator={activeGladiator} gladiators={gladiators} playerGold={player.gold} />} />
-          <Route path="/arena" element={activeGladiator ? (
-            opponent ? <Arena key={activeRecord.id} activeGladiator={activeGladiator} opponent={opponent} /> : <p className="flex-1 p-6">No living opponent is available.</p>
-          ) : <Navigate to="/create-gladiator" replace />} />
-          <Route path="/leaderboard" element={<Leaderboard gladiators={gladiators} activeId={player.activeGladiatorId} onActivate={activateGladiator} onEdit={editGladiator} onDelete={removeGladiator} />} />
-          <Route path="/shop" element={<Shop playerGold={player.gold} />} />
-          <Route path="/profile" element={<Profile user={user} player={player} activeGladiator={activeGladiator} gladiators={gladiators} />} />
+          <Route path="/hub" element={<Hub activeGladiator={activeGladiator} rank={playerRank} playerGold={player.gold} />} />
+          <Route path="/arena" element={<Arena activeGladiator={activeGladiator} onProgress={refreshGame} playerRank={playerRank} />} />
+          <Route path="/leaderboard" element={<Leaderboard gladiators={gladiators} activeId={player.activeGladiatorId} rank={playerRank} onActivate={activateGladiator} onEdit={editGladiator} onDelete={removeGladiator} />} />
+          <Route path="/shop" element={<Shop key={player.activeGladiatorId} playerGold={player.gold} activeGladiator={activeGladiator} onPurchase={updateGold} />} />
+          <Route path="/equipment/:id?" element={<Equipment activeId={player.activeGladiatorId} onChange={refreshGame} />} />
+          <Route path="/profile" element={<Profile user={user} player={player} />} />
           <Route path="*" element={<Navigate replace to="/" />} />
         </Routes>
       )}

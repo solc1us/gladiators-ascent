@@ -1,30 +1,21 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Header from '../components/Header.jsx'
+import { equipmentSlots, formatStat, statLabels } from '../services/equipmentDisplay.js'
 
-function Hub({ activeGladiator, gladiators, playerGold }) {
+function Hub({ activeGladiator, rank, playerGold }) {
   const [showTournamentNotice, setShowTournamentNotice] = useState(false)
   if (!activeGladiator) {
     return <><Header title="Gladiator Hub" /><main className="mx-auto w-full max-w-6xl flex-1 p-6"><p>No active gladiator. <Link className="text-amber-300 underline" to="/create-gladiator">Create a gladiator</Link> or choose one on the <Link className="text-amber-300 underline" to="/leaderboard">leaderboard</Link>.</p></main></>
   }
-  const sortedGladiators = [...gladiators].sort((a, b) => b.kills - a.kills)
-  const rank = sortedGladiators.findIndex((gladiator) => gladiator.id === activeGladiator.id) + 1
   const summary = [
     ['Name', activeGladiator.name],
     ['Status', activeGladiator.status],
-    ['HP', `${activeGladiator.hp} / ${activeGladiator.maxHp}`],
     ['Kills', activeGladiator.kills],
     ['Gold', playerGold],
-    ['Leaderboard Rank', `#${rank}`],
+    ['Leaderboard Rank', rank ? `#${rank}` : '—'],
   ]
-  const stats = [
-    ['Attack', activeGladiator.attack],
-    ['Defense', activeGladiator.defense],
-    ['Accuracy', `${activeGladiator.accuracy}%`],
-    ['Evasion', `${activeGladiator.evasion}%`],
-    ['Critical Chance', `${activeGladiator.critical}%`],
-    ['Block Chance', `${activeGladiator.block}%`],
-  ]
+  const stats = Object.entries(activeGladiator.stats).map(([key, value]) => [statLabels[key], formatStat(key, value)])
 
   return (
     <>
@@ -41,6 +32,7 @@ function Hub({ activeGladiator, gladiators, playerGold }) {
           >
             Gladiator Summary
           </h2>
+          {rank === 1 && <p className="mb-4 font-bold text-amber-300" role="status">Achievement unlocked: Rank #1 Gladiator!</p>}
           <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-[minmax(200px,280px)_1fr]">
             <img
               className="mx-auto h-auto w-full max-w-70 rounded-lg border-2 border-amber-600 bg-stone-950 object-contain p-3 shadow-xl"
@@ -97,12 +89,12 @@ function Hub({ activeGladiator, gladiators, playerGold }) {
             Equipment
           </h2>
           <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {Object.entries(activeGladiator.equipment).map(([slot, item]) => (
+            {equipmentSlots.map((slot) => (
               <div className="rounded-lg border border-amber-900 bg-stone-950 p-4" key={slot}>
                 <dt className="text-sm font-bold uppercase tracking-wide text-stone-500">
                   {slot}
                 </dt>
-                <dd className="mt-1 font-bold">{item}</dd>
+                <dd className="mt-1 font-bold">{activeGladiator.equipment.find((item) => item.slot === slot)?.name ?? 'None'}</dd>
               </div>
             ))}
           </dl>
@@ -119,7 +111,7 @@ function Hub({ activeGladiator, gladiators, playerGold }) {
             <Link className="action-link" to="/arena">Enter Arena</Link>
             <button className="action-link" type="button" onClick={() => setShowTournamentNotice(true)}>Tournament</button>
             <Link className="action-link" to="/shop">Shop</Link>
-            <button className="action-placeholder" type="button" disabled>Equipment</button>
+            <Link className="action-link" to="/equipment">Equipment</Link>
             <Link className="action-link" to="/leaderboard">Leaderboard</Link>
             <Link className="action-link" to="/profile">Player Profile</Link>
           </div>

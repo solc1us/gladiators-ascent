@@ -27,8 +27,7 @@ body {
   font-weight: 700;
 }
 
-.action-link,
-.action-placeholder {
+.action-link {
   display: flex;
   min-height: 3rem;
   align-items: center;
@@ -47,13 +46,6 @@ body {
 
 .action-link:hover {
   background: #7f1d1d;
-}
-
-.action-placeholder {
-  cursor: not-allowed;
-  border: 1px solid #57534e;
-  background: #292524;
-  color: #a8a29e;
 }
 
 @media (min-width: 640px) {
