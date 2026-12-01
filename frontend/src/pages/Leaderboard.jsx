@@ -63,6 +63,7 @@ function Leaderboard({ gladiators, activeId, rank, onActivate, onEdit, onDelete 
             <button className="rounded bg-stone-700 px-4 py-2" type="button" onClick={() => setEditing(null)}>Cancel</button>
           </form>}
           <GladiatorList
+            key={String(showDead)}
             gladiators={gladiators} showDead={showDead} activeId={activeId} onActivate={handleActivate}
             onEdit={(gladiator) => { setEditing(gladiator.id); setName(gladiator.name); setStyle(gladiator.style); setActionError('') }}
             onDelete={handleDelete}

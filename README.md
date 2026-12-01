@@ -28,33 +28,3 @@ npm run dev
 ```
 
 Open `http://localhost:5173`, register, and sign in. The API listens on `http://localhost:3000`. The backend start and build scripts generate Prisma Client automatically. For a local production frontend build, run `npm run build` and `npm run preview -- --port 5173` in `frontend/`; stop the Vite development server first to keep the configured CORS origin.
-
-## Unit tests (Week 12)
-
-From `frontend/`:
-
-```bash
-npm test          # Run all Vitest tests once
-npm run test:watch
-npm run lint
-npm run build
-```
-
-The pure JavaScript tests run without a browser, API, or database:
-
-| Function | Contract |
-| --- | --- |
-| `getVisibleRankedGladiators(gladiators, showDead = true)` | Takes the already-ordered leaderboard and returns `{ gladiator, rank }` entries with one-based ranks from the original array. Hiding dead gladiators leaves gaps in ranks and does not mutate the input. |
-| `summarizeGladiators(gladiators)` | Counts `Alive` and `Dead` records and returns `{ total, living, deceased }`. An empty list returns zeros. |
-| `describeBonuses(bonuses)` | Formats known equipment stats into a list of labels, such as `Attack +8` and `Accuracy -5%`. Positive values get `+`; negative values keep `-`; zero has no sign. An empty object returns an empty list. |
-
-`GladiatorList` and `GladiatorSummary` use the leaderboard helpers. Shop and Equipment use the bonus formatter. The old `backend/requests/verify-persistence.cjs` is a Week 10 script incompatible with the authenticated API; do not run it. See the [authenticated REST Client examples](backend/requests/gladiators.http) for manual requests.
-
-## Lighthouse baseline and comparison
-
-Stage A does not change image assets, leaderboard pagination, or Tailwind loading. Capture the baseline before starting Stage B. For a meaningful comparison, use the same routes, account data, device settings, and build/preview setup for both runs.
-
-| Audit | Results | Supporting screenshot |
-| --- | --- | --- |
-| Before optimization | Pending user audit | Not captured |
-| After optimization | Stage B pending | Not captured |

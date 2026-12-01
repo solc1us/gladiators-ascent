@@ -36,7 +36,9 @@ function Hub({ activeGladiator, rank, playerGold }) {
           <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-[minmax(200px,280px)_1fr]">
             <img
               className="mx-auto h-auto w-full max-w-70 rounded-lg border-2 border-amber-600 bg-stone-950 object-contain p-3 shadow-xl"
-              src="/assets/gladiator.png"
+              src="/assets/gladiator.webp"
+              width={505}
+              height={361}
               alt={`${activeGladiator.name}, the active player gladiator, ready for battle`}
             />
             <dl className="grid grid-cols-2 gap-3">

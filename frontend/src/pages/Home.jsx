@@ -24,7 +24,9 @@ function Home({ activeGladiator }) {
         >
           <img
             className="mx-auto h-auto w-full max-w-72"
-            src="/assets/gladiator.png"
+            src="/assets/gladiator.webp"
+            width={505}
+            height={361}
             alt="Roman gladiator holding a sword and shield, ready for the arena"
           />
           <div className="text-center md:text-left">
