@@ -23,11 +23,14 @@ export class PlayerService {
     if (!activeGladiator || activeGladiator.userId !== userId || !activeGladiator.isPlayer || activeGladiator.status !== 'Alive') {
       return { ...fields, activeGladiatorId: null, activeGladiator: null };
     }
-    const { id, name, style, kills, status, inventory } = activeGladiator;
+    const { id, name, epithet, age, origin, style, temperament, motivation, backstory, kills, status, inventory } = activeGladiator;
     const items = inventory.map(({ item }) => item);
     return {
       ...fields,
-      activeGladiator: { id, name, style, kills, status, stats: combatStats(style, items), equipment: items },
+      activeGladiator: {
+        id, name, epithet, age, origin, style, temperament, motivation, backstory, kills, status,
+        stats: combatStats(style, items), equipment: items,
+      },
     };
   }
 
@@ -45,7 +48,7 @@ export class PlayerService {
       this.prisma.playerProfile.findUnique({ where: { userId }, select: { deletedGladiators: true } }),
       this.prisma.gladiator.findMany({
         where: { userId, isPlayer: true }, orderBy: [...rankOrder],
-        select: { id: true, name: true, style: true, kills: true, status: true },
+        select: { id: true, name: true, epithet: true, style: true, kills: true, status: true },
       }),
       this.prisma.battle.findMany({
         where: { userId, status: { not: 'ONGOING' } }, orderBy: { id: 'desc' },

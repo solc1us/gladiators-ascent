@@ -11,6 +11,7 @@ function GladiatorCard({ gladiator, rank, active, onActivate, onEdit, onDelete }
       <td className="px-4 py-3 text-center font-bold">{rank}</td>
       <th className={`px-4 py-3 text-left ${isDead ? 'line-through' : ''}`} scope="row">
         {gladiator.name}
+        {gladiator.epithet && <span className="block break-words text-sm font-normal italic">{gladiator.epithet}</span>}
         {gladiator.isPlayer && (
           <span className="block text-xs uppercase tracking-wide text-red-950 sm:inline">
             {' '}{active ? '(Active Gladiator)' : '(Your Gladiator)'}

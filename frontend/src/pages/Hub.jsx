@@ -10,11 +10,19 @@ function Hub({ activeGladiator, rank, playerGold }) {
   }
   const summary = [
     ['Name', activeGladiator.name],
+    ['Epithet', activeGladiator.epithet],
+    ['Age', activeGladiator.age],
+    ['Origin', activeGladiator.origin],
+    ['Fighting Style', activeGladiator.style],
+    ['Temperament', activeGladiator.temperament],
     ['Status', activeGladiator.status],
     ['Kills', activeGladiator.kills],
     ['Gold', playerGold],
     ['Leaderboard Rank', rank ? `#${rank}` : '—'],
-  ]
+  ].filter(([, value]) => value != null && value !== '')
+  const narrative = [
+    ['Motivation', activeGladiator.motivation], ['Backstory', activeGladiator.backstory],
+  ].filter(([, value]) => value)
   const stats = Object.entries(activeGladiator.stats).map(([key, value]) => [statLabels[key], formatStat(key, value)])
 
   return (
@@ -47,13 +55,23 @@ function Hub({ activeGladiator, rank, playerGold }) {
                   <dt className="rounded-l-md bg-stone-950 px-3 py-2 font-bold text-stone-400">
                     {label}
                   </dt>
-                  <dd className="rounded-r-md bg-stone-950 px-3 py-2 text-right font-black text-amber-100">
+                  <dd className="min-w-0 break-words rounded-r-md bg-stone-950 px-3 py-2 text-right font-black text-amber-100">
                     {value}
                   </dd>
                 </div>
               ))}
             </dl>
           </div>
+          {narrative.length > 0 && (
+            <dl className="mt-6 space-y-4 border-t border-amber-900 pt-4">
+              {narrative.map(([label, text]) => (
+                <div key={label}>
+                  <dt className="font-serif font-bold text-amber-300">{label}</dt>
+                  <dd className="mt-1 whitespace-pre-line break-words text-stone-300">{text}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </section>
 
         <section

@@ -52,6 +52,7 @@ function Profile({ user, player }) {
               {career.gladiators.map((gladiator) => (
                 <li key={gladiator.id} className="rounded-lg border border-amber-900 bg-stone-950 p-4">
                   <p className="break-words font-bold text-amber-300">{gladiator.name}</p>
+                  {gladiator.epithet && <p className="break-words text-sm italic text-amber-200">{gladiator.epithet}</p>}
                   <p className="text-sm text-stone-300">{gladiator.style} · {gladiator.status} · {gladiator.kills} kills</p>
                   <Link className="mt-2 inline-block text-sm text-amber-300 underline" to={`/equipment/${gladiator.id}`}>View equipment</Link>
                 </li>

@@ -1,27 +1,20 @@
 import { useState } from 'react'
+import GladiatorForm from '../components/GladiatorForm.jsx'
 import GladiatorList from '../components/GladiatorList.jsx'
 import GladiatorSummary from '../components/GladiatorSummary.jsx'
 import Header from '../components/Header.jsx'
-import { errorMessage } from '../services/gladiatorApi.js'
+import { errorMessage, getCharacterOptions } from '../services/gladiatorApi.js'
+import { useResource } from '../services/useResource.js'
 
 function Leaderboard({ gladiators, activeId, rank, onActivate, onEdit, onDelete }) {
   const [showDead, setShowDead] = useState(true)
   const [editing, setEditing] = useState(null)
-  const [name, setName] = useState('')
-  const [style, setStyle] = useState('Balanced')
   const [actionError, setActionError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { data: options, loading, error: optionsError } = useResource(getCharacterOptions, editing ? undefined : null)
 
-  async function saveEdit(event) {
-    event.preventDefault()
-    setSaving(true)
-    setActionError('')
-    try {
-      await onEdit(editing, { name: name.trim(), style })
-      setEditing(null)
-    } catch (requestError) {
-      setActionError(errorMessage(requestError, 'Failed to update gladiator.'))
-    } finally { setSaving(false) }
+  async function saveEdit(identity) {
+    await onEdit(editing.id, identity)
+    setEditing((current) => current === editing ? null : current)
   }
 
   async function handleActivate(id) {
@@ -56,16 +49,20 @@ function Leaderboard({ gladiators, activeId, rank, onActivate, onEdit, onDelete 
             {showDead ? 'Hide Dead Gladiators' : 'Show Dead Gladiators'}
           </button>
           {actionError && <p className="mb-4 text-red-400" role="alert">{actionError}</p>}
-          {editing !== null && <form className="mb-5 flex flex-wrap gap-3" onSubmit={saveEdit}>
-            <label>Name <input className="rounded bg-amber-50 p-2 text-stone-950" value={name} onChange={(event) => setName(event.target.value)} required minLength={3} /></label>
-            <label>Style <select className="rounded bg-stone-800 p-2" value={style} onChange={(event) => setStyle(event.target.value)}><option>Balanced</option><option>Heavy</option><option>Agile</option></select></label>
-            <button className="rounded bg-red-900 px-4 py-2" disabled={saving}>Save</button>
-            <button className="rounded bg-stone-700 px-4 py-2" type="button" onClick={() => setEditing(null)}>Cancel</button>
-          </form>}
+          {editing && <div className="mb-5">
+            {options ? <GladiatorForm key={editing.id} options={options} initialGladiator={editing}
+              onSave={saveEdit} onCancel={() => setEditing(null)} /> : (
+              <div className="space-y-2">
+                {loading && <p role="status">Loading character options…</p>}
+                {optionsError && <p role="alert" className="text-red-300">{optionsError}</p>}
+                <button className="rounded bg-stone-700 px-4 py-2" type="button" onClick={() => setEditing(null)}>Cancel</button>
+              </div>
+            )}
+          </div>}
           <GladiatorList
             key={String(showDead)}
             gladiators={gladiators} showDead={showDead} activeId={activeId} onActivate={handleActivate}
-            onEdit={(gladiator) => { setEditing(gladiator.id); setName(gladiator.name); setStyle(gladiator.style); setActionError('') }}
+            onEdit={(gladiator) => { setEditing(gladiator); setActionError('') }}
             onDelete={handleDelete}
           />
         </section>

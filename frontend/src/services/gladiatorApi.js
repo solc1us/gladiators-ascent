@@ -39,6 +39,8 @@ export const getMe = () => api.get('/auth/me').then((response) => response.data)
 export const getPlayer = () => api.get('/player').then((response) => response.data)
 export const selectActiveGladiator = (gladiatorId) => api.patch('/player/active-gladiator', { gladiatorId }).then((response) => response.data)
 
+export const getCharacterOptions = () => api.get('/gladiators/character-options').then(({ data }) => data)
+export const generateGladiator = (description) => api.post('/ai/generate-gladiator', { description }).then(({ data }) => data)
 export const getGladiators = () => api.get('/gladiators').then((response) => response.data)
 export const getGladiator = (id) => api.get(`/gladiators/${id}`).then((response) => response.data)
 export const createGladiator = (data) => api.post('/gladiators', data).then((response) => response.data)

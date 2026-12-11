@@ -37,7 +37,13 @@ model PlayerProfile {
 model Gladiator {
   id               Int             @id @default(autoincrement())
   name             String
+  epithet          String?
+  age              Int?
+  origin           String?
   style            String
+  temperament      String?
+  motivation       String?
+  backstory        String?
   kills            Int             @default(0)
   status           String          @default("Alive")
   isPlayer         Boolean         @default(true)

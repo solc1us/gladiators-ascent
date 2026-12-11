@@ -8,6 +8,10 @@ import { UpdateGladiatorDto } from './dto/update-gladiator.dto';
 
 const omit = { userId: true } as const;
 
+function identityData({ name, style, epithet, age, origin, temperament, motivation, backstory }: UpdateGladiatorDto) {
+  return { name, style, epithet, age, origin, temperament, motivation, backstory };
+}
+
 @Injectable()
 export class GladiatorsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -34,12 +38,15 @@ export class GladiatorsService {
     return gladiator;
   }
 
-  async create(userId: number, { name, style }: CreateGladiatorDto) {
+  async create(userId: number, dto: CreateGladiatorDto) {
     try {
       return await gameTransaction(this.prisma, userId, async (tx) => {
         await requireNoBattle(tx, userId);
         const gladiator = await tx.gladiator.create({
-          data: { userId, name: name.trim(), style, inventory: { createMany: { data: starterItems } } },
+          data: {
+            ...identityData(dto), userId, name: dto.name, style: dto.style,
+            inventory: { createMany: { data: starterItems } },
+          },
           omit,
         });
         await tx.playerProfile.update({ where: { userId }, data: { activeGladiatorId: gladiator.id } });
@@ -50,13 +57,13 @@ export class GladiatorsService {
     }
   }
 
-  async update(userId: number, id: number, { name, style }: UpdateGladiatorDto) {
+  async update(userId: number, id: number, dto: UpdateGladiatorDto) {
     try {
       return await gameTransaction(this.prisma, userId, async (tx) => {
         await requireNoBattle(tx, userId, id);
         return tx.gladiator.update({
           where: { id, userId, isPlayer: true, status: 'Alive' },
-          data: { name: name?.trim(), style },
+          data: identityData(dto),
           omit,
         });
       });

@@ -2,6 +2,8 @@ import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Req, U
 import { JwtAuthGuard, type AuthenticatedRequest } from '../auth/jwt-auth.guard';
 import { CreateGladiatorDto } from './dto/create-gladiator.dto';
 import { UpdateGladiatorDto } from './dto/update-gladiator.dto';
+import { styles } from '../game/balance';
+import { identityAge, identityTextLimits, temperaments } from './character-identity';
 import { GladiatorsService } from './gladiators.service';
 
 @Controller('gladiators')
@@ -12,6 +14,11 @@ export class GladiatorsController {
   @Get()
   findAll(@Req() request: AuthenticatedRequest) {
     return this.service.findAll(request.user.id);
+  }
+
+  @Get('character-options')
+  characterOptions() {
+    return { styles, temperaments, textLimits: identityTextLimits, ageRange: identityAge };
   }
 
   @Get(':id')
