@@ -18,6 +18,14 @@ model User {
   profile      PlayerProfile?
   gladiators   Gladiator[]
   battles      Battle[]
+  aiRateLimit  AiRateLimit?
+}
+
+model AiRateLimit {
+  userId    Int      @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @db.Timestamptz(3)
+  count     Int
 }
 
 model PlayerProfile {

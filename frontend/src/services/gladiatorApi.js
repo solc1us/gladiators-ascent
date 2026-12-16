@@ -1,6 +1,10 @@
 import axios from 'axios'
+import { normalizeApiUrl } from './apiUrl.js'
 
-const baseURL = 'http://localhost:3000'
+const baseURL = normalizeApiUrl(import.meta.env.VITE_API_URL?.trim() ||
+  (import.meta.env.DEV ? 'http://localhost:3000' : ''),
+  import.meta.env.DEV || ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname))
+const apiOrigin = new URL(baseURL).origin
 const publicApi = axios.create({ baseURL })
 const api = axios.create({ baseURL })
 const tokenKey = 'gladiators.accessToken'
@@ -19,8 +23,8 @@ export function expireSession(token) {
 }
 
 api.interceptors.request.use((config) => {
-  const destination = new URL(config.url, config.baseURL)
-  if (destination.origin !== baseURL) throw new Error('Protected requests must target the game API')
+  const destination = new URL(api.getUri(config))
+  if (destination.origin !== apiOrigin) throw new Error('Protected requests must target the game API')
   const token = getAccessToken()
   if (token) config.headers.set('Authorization', `Bearer ${token}`)
   return config
